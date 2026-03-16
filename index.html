@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>GST Invoice Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:linear-gradient(135deg,#e8eaf6,#fce4ec);min-height:100vh;}
+@keyframes spin{to{transform:rotate(360deg);}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+
+/* TOP BAR */
+.topbar{background:linear-gradient(135deg,#1a237e,#4527a0);padding:14px 20px;color:#fff;}
+.topbar-inner{max-width:1100px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;}
+.topbar h1{font-size:20px;font-weight:900;}
+.topbar p{font-size:11px;opacity:.7;margin-top:2px;}
+.steps{display:flex;gap:6px;flex-wrap:wrap;}
+.step-btn{padding:6px 14px;border-radius:20px;font-size:11px;font-weight:700;cursor:pointer;border:2px solid rgba(255,255,255,.35);background:transparent;color:#fff;transition:all .2s;}
+.step-btn.active{background:#fff;color:#1a237e;border-color:#fff;}
+
+/* CONTAINER */
+.container{max-width:1100px;margin:0 auto;padding:20px 14px;}
+
+/* CARD */
+.card{background:#fff;border-radius:16px;padding:28px;box-shadow:0 8px 32px rgba(26,35,126,.1);animation:fadeIn .3s ease;}
+.card-header{display:flex;align-items:center;gap:10px;margin-bottom:20px;}
+.card-icon{background:#1a237e;color:#fff;border-radius:10px;width:36px;height:36px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
+.card-icon.red{background:#c62828;}
+.card h2{font-size:18px;font-weight:800;color:#1a237e;}
+
+/* GRID */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.grid-4{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;}
+
+/* FORM */
+label.lbl{font-size:11px;font-weight:700;color:#5c6bc0;text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:5px;}
+input,select,textarea{font-size:13px;width:100%;border:1.5px solid #c5cae9;border-radius:8px;padding:9px 12px;outline:none;background:#fff;box-sizing:border-box;font-family:inherit;}
+input:focus,select:focus,textarea:focus{border-color:#3949ab;}
+input.mono{letter-spacing:1.5px;font-family:'Courier New',monospace;font-weight:700;}
+input.valid{border-color:#43a047;}
+input.invalid{border-color:#ef5350;}
+.gstin-hint{font-size:10px;margin-top:3px;}
+.gstin-hint.ok{color:#43a047;}
+.gstin-hint.bad{color:#ef5350;}
+.gstin-hint.neutral{color:#9e9e9e;}
+textarea{resize:vertical;line-height:1.5;}
+
+/* SECTION DIVIDER */
+.divider{margin-top:24px;border-top:2px dashed #e8eaf6;padding-top:20px;}
+.section-title{font-size:13px;font-weight:800;color:#3f51b5;margin-bottom:14px;}
+
+/* BUTTONS */
+.btn{border:none;border-radius:10px;padding:11px 28px;font-size:14px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:all .2s;}
+.btn-primary{background:linear-gradient(135deg,#3949ab,#1a237e);color:#fff;box-shadow:0 4px 14px rgba(26,35,126,.3);}
+.btn-back{background:#e8eaf6;color:#3949ab;}
+.btn-red{background:linear-gradient(135deg,#c62828,#b71c1c);color:#fff;box-shadow:0 4px 14px rgba(198,40,40,.3);}
+.btn-red:disabled{background:#9e9e9e;box-shadow:none;cursor:not-allowed;}
+.btn-nav-row{margin-top:22px;display:flex;justify-content:space-between;align-items:center;}
+.btn-nav-row.right{justify-content:flex-end;}
+
+/* SUPPLY TYPE TOGGLE */
+.supply-toggle{display:flex;gap:8px;}
+.supply-btn{padding:7px 16px;border-radius:20px;font-size:11px;font-weight:700;cursor:pointer;border:2px solid #c5cae9;background:#fff;color:#5c6bc0;}
+.supply-btn.active{background:#1a237e;border-color:#1a237e;color:#fff;}
+
+/* INVOICE TYPE BUTTONS */
+.inv-type-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px;}
+.inv-type-btn{padding:10px 18px;border-radius:12px;font-size:12px;font-weight:700;cursor:pointer;border:2px solid #c5cae9;background:#fff;color:#5c6bc0;text-align:left;}
+.inv-type-btn small{font-size:9px;opacity:.7;font-weight:400;display:block;margin-top:2px;}
+.inv-type-btn.active{background:#1a237e;border-color:#1a237e;color:#fff;}
+
+/* INTER/INTRA BADGE */
+.supply-badge{background:#e8f5e9;border:1px solid #81c784;border-radius:8px;padding:6px 14px;font-size:12px;font-weight:700;color:#2e7d32;}
+.supply-badge.inter{background:#fff3e0;border-color:#ffb74d;color:#e65100;}
+.supply-hint{font-size:10px;font-weight:600;margin-top:3px;}
+.supply-hint.inter{color:#e65100;}
+.supply-hint.intra{color:#43a047;}
+
+/* WARNINGS */
+.warn-box{background:#fff8e1;border:1px solid #ffd54f;border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:11px;color:#e65100;line-height:1.6;}
+.rcm-box{margin-top:14px;padding:11px 14px;background:#fce4ec;border:1px solid #ef9a9a;border-radius:10px;}
+.rcm-box label{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;font-weight:700;color:#c62828;}
+
+/* ITEMS TABLE */
+.table-wrap{overflow-x:auto;border-radius:10px;border:1px solid #e8eaf6;}
+table{width:100%;border-collapse:collapse;font-size:12px;}
+thead tr{background:linear-gradient(135deg,#1a237e,#283593);}
+thead th{padding:10px 8px;color:#fff;font-weight:700;white-space:nowrap;font-size:11px;}
+thead th.r{text-align:right;}
+thead th.l{text-align:left;}
+tbody tr:nth-child(odd){background:#fff;}
+tbody tr:nth-child(even){background:#f8f9ff;}
+tbody tr{border-bottom:1px solid #e8eaf6;}
+tbody td{padding:5px 7px;vertical-align:middle;}
+tbody td.r{text-align:right;}
+tbody td.num{font-weight:600;}
+tbody td.tot{font-weight:900;color:#1a237e;}
+.cell-input{border:1.5px solid #c5cae9;border-radius:6px;padding:5px 7px;font-size:12px;outline:none;font-family:inherit;}
+.cell-input.r{text-align:right;}
+.btn-remove{background:#ffebee;color:#c62828;border:none;border-radius:6px;padding:4px 8px;cursor:pointer;font-weight:800;font-size:12px;}
+.btn-add-row{margin-top:10px;width:100%;background:transparent;color:#3949ab;border:2px dashed #9fa8da;border-radius:10px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;}
+
+/* SUMMARY CARDS */
+.discount-card{padding:16px;background:#f3f4fb;border-radius:12px;border:1px solid #c5cae9;}
+.discount-card h3{font-size:13px;font-weight:800;color:#3f51b5;margin-bottom:12px;}
+.discount-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.discount-row select{width:auto;flex:none;}
+.roundoff-row{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;margin-top:10px;}
+.totals-card{padding:16px;background:linear-gradient(135deg,#1a237e,#283593);border-radius:12px;color:#fff;}
+.totals-card h3{font-size:13px;font-weight:800;margin-bottom:10px;}
+.totals-row{display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px;opacity:.9;}
+.grand-row{border-top:1px solid rgba(255,255,255,.3);padding-top:8px;display:flex;justify-content:space-between;}
+.grand-row span:first-child{font-size:15px;font-weight:800;}
+.grand-row span:last-child{font-size:20px;font-weight:900;}
+
+/* SHIPPING */
+.shipping-box{margin-top:14px;padding:14px;background:#f3f4fb;border-radius:12px;border:1px solid #c5cae9;}
+.shipping-box h4{font-size:12px;font-weight:800;color:#e65100;margin-bottom:10px;}
+
+/* PDF STEP */
+.summary-card{background:linear-gradient(135deg,#e8eaf6,#e3f2fd);border-radius:12px;padding:20px;margin-bottom:24px;border:1px solid #9fa8da;}
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;font-size:12px;}
+.summary-item .lbl2{font-size:10px;color:#7986cb;font-weight:700;text-transform:uppercase;margin-bottom:2px;}
+.summary-item .val{font-weight:800;color:#1a237e;}
+.pdf-center{text-align:center;padding:16px 0;}
+.pdf-btn-wrap{display:inline-flex;align-items:center;gap:12px;}
+.pdf-note{margin-top:10px;font-size:11px;color:#9e9e9e;}
+.pdf-msg{margin-top:14px;font-size:13px;font-weight:700;}
+.pdf-msg.ok{color:#2e7d32;}
+.pdf-msg.err{color:#c62828;}
+.spinner{width:20px;height:20px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;}
+
+/* STEP VISIBILITY */
+.step-panel{display:none;}
+.step-panel.active{display:block;}
+
+/* RESPONSIVE */
+@media(max-width:600px){
+  .grid-2{grid-template-columns:1fr;}
+  .btn-nav-row{flex-direction:column;gap:10px;}
+  .topbar-inner{flex-direction:column;align-items:flex-start;}
+}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="topbar-inner">
+    <div>
+      <h1>🧾 GST Invoice Generator</h1>
+      <p>CGST Act 2017 · Rule 46 · Section 31 Compliant · PDF Download</p>
+    </div>
+    <div class="steps" id="stepBtns"></div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- STEP 1: SELLER -->
+  <div class="step-panel active" id="panel1">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon">🏢</div>
+        <h2>Seller / Supplier Information</h2>
+      </div>
+      <div class="grid">
+        <div>
+          <label class="lbl">GSTIN *</label>
+          <input class="mono" id="selGstin" maxlength="15" placeholder="24AAAAA0000A1Z5" oninput="handleGstin(this,'selGstinHint')" autocomplete="off" spellcheck="false"/>
+          <div class="gstin-hint neutral" id="selGstinHint"></div>
+        </div>
+        <div><label class="lbl">Business / Trade Name *</label><input id="selName" placeholder="Maars and Associates"/></div>
+        <div><label class="lbl">PAN</label><input id="selPan" placeholder="ABCDE1234F" maxlength="10"/></div>
+        <div><label class="lbl">Registered Address *</label><input id="selAddress" placeholder="Building, Street, Area"/></div>
+        <div><label class="lbl">City *</label><input id="selCity"/></div>
+        <div><label class="lbl">State *</label><select id="selState"></select></div>
+        <div><label class="lbl">PIN Code</label><input id="selPin" maxlength="6"/></div>
+        <div><label class="lbl">Phone</label><input id="selPhone" type="tel"/></div>
+        <div><label class="lbl">Email</label><input id="selEmail" type="email"/></div>
+      </div>
+      <div class="divider">
+        <div class="section-title">🏦 Bank Details</div>
+        <div class="grid-4">
+          <div><label class="lbl">Bank Name</label><input id="selBank"/></div>
+          <div><label class="lbl">Account Number</label><input id="selAccNo"/></div>
+          <div><label class="lbl">IFSC Code</label><input id="selIfsc"/></div>
+          <div><label class="lbl">UPI ID</label><input id="selUpi"/></div>
+        </div>
+      </div>
+      <div class="btn-nav-row right">
+        <button class="btn btn-primary" onclick="goStep(2)">Next: Buyer Details →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: BUYER -->
+  <div class="step-panel" id="panel2">
+    <div class="card">
+      <div class="card-header" style="justify-content:space-between;flex-wrap:wrap;gap:10px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="card-icon">👤</div>
+          <h2>Buyer / Recipient Details</h2>
+        </div>
+        <div class="supply-toggle">
+          <button class="supply-btn active" id="btnB2B" onclick="setSupplyType('B2B')">B2B <span style="opacity:.7;font-size:9px;">– Registered</span></button>
+          <button class="supply-btn" id="btnB2C" onclick="setSupplyType('B2C')">B2C <span style="opacity:.7;font-size:9px;">– Consumer</span></button>
+        </div>
+      </div>
+      <div class="warn-box" id="b2cWarn" style="display:none;">
+        <strong>⚠ CGST Rule 46(e):</strong> Invoice &gt;₹50,000 → buyer name, address &amp; state are <strong>mandatory</strong>.
+      </div>
+      <div class="grid">
+        <div>
+          <label class="lbl" id="buyGstinLbl">Buyer GSTIN *</label>
+          <input class="mono" id="buyGstin" maxlength="15" placeholder="29BBBBB1234B1ZX" oninput="handleGstin(this,'buyGstinHint')" autocomplete="off" spellcheck="false"/>
+          <div class="gstin-hint neutral" id="buyGstinHint"></div>
+        </div>
+        <div><label class="lbl">Buyer Name *</label><input id="buyName"/></div>
+        <div><label class="lbl">Billing Address *</label><input id="buyAddress"/></div>
+        <div><label class="lbl">City *</label><input id="buyCity"/></div>
+        <div><label class="lbl">State *</label><select id="buyState"></select></div>
+        <div><label class="lbl">PIN Code</label><input id="buyPin" maxlength="6"/></div>
+        <div><label class="lbl">Phone</label><input id="buyPhone" type="tel"/></div>
+        <div><label class="lbl">Email</label><input id="buyEmail" type="email"/></div>
+      </div>
+      <div style="margin-top:14px;">
+        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;font-weight:600;color:#3949ab;">
+          <input type="checkbox" id="shippingDiff" onchange="toggleShipping()" style="width:16px;height:16px;accent-color:#3949ab;"/>
+          Shipping address differs from billing address
+        </label>
+      </div>
+      <div class="shipping-box" id="shippingBox" style="display:none;">
+        <h4>📦 Shipping / Delivery Address</h4>
+        <div class="grid-4">
+          <div><label class="lbl">Address</label><input id="shipAddress"/></div>
+          <div><label class="lbl">City</label><input id="shipCity"/></div>
+          <div><label class="lbl">State</label><select id="shipState"></select></div>
+          <div><label class="lbl">PIN Code</label><input id="shipPin" maxlength="6"/></div>
+        </div>
+      </div>
+      <div class="btn-nav-row">
+        <button class="btn btn-back" onclick="goStep(1)">← Back</button>
+        <button class="btn btn-primary" onclick="goStep(3)">Next: Invoice Details →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3: INVOICE -->
+  <div class="step-panel" id="panel3">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon">📋</div>
+        <h2>Invoice Details</h2>
+      </div>
+      <div class="inv-type-row">
+        <button class="inv-type-btn active" id="btnTAX" onclick="setInvType('TAX')">TAX INVOICE<small>Standard GST invoice</small></button>
+        <button class="inv-type-btn" id="btnBOS" onclick="setInvType('BILL_OF_SUPPLY')">BILL OF SUPPLY<small>No GST / Exempt</small></button>
+        <button class="inv-type-btn" id="btnPRO" onclick="setInvType('PROFORMA')">PROFORMA INVOICE<small>Pre-sale estimate</small></button>
+      </div>
+      <div class="grid">
+        <div><label class="lbl">Invoice Number *</label><input id="invNumber" value="INV/2025-26/001"/></div>
+        <div><label class="lbl">Invoice Date *</label><input type="date" id="invDate"/></div>
+        <div><label class="lbl">Due Date</label><input type="date" id="invDueDate"/></div>
+        <div><label class="lbl">PO Number</label><input id="invPO"/></div>
+        <div><label class="lbl">PO Date</label><input type="date" id="invPODate"/></div>
+        <div><label class="lbl">Transporter</label><input id="invTransport"/></div>
+        <div><label class="lbl">Vehicle No.</label><input id="invVehicle"/></div>
+        <div><label class="lbl">GR / LR Number</label><input id="invGR"/></div>
+        <div>
+          <label class="lbl">Place of Supply *</label>
+          <select id="invPlaceOfSupply" onchange="updateSupplyBadge()"></select>
+          <div class="supply-hint intra" id="supplyHint">🏠 Intra-state → CGST + SGST applies</div>
+        </div>
+      </div>
+      <div class="rcm-box">
+        <label>
+          <input type="checkbox" id="rcmCheck" style="width:16px;height:16px;accent-color:#c62828;"/>
+          Reverse Charge Mechanism (RCM) applicable — CGST Rule 46(k)
+        </label>
+      </div>
+      <div class="grid-2" style="margin-top:14px;">
+        <div><label class="lbl">Terms &amp; Conditions</label><textarea id="invTerms" rows="3">Payment due within 30 days of invoice date.</textarea></div>
+        <div><label class="lbl">Notes</label><textarea id="invNotes" rows="3">Thank you for your business!</textarea></div>
+      </div>
+      <div style="margin-top:12px;"><label class="lbl">Authorised Signatory Name</label><input id="invSignatory" placeholder="Name above signature line" style="max-width:300px;"/></div>
+      <div class="btn-nav-row">
+        <button class="btn btn-back" onclick="goStep(2)">← Back</button>
+        <button class="btn btn-primary" onclick="goStep(4)">Next: Add Items →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 4: ITEMS -->
+  <div class="step-panel" id="panel4">
+    <div class="card">
+      <div class="card-header" style="justify-content:space-between;flex-wrap:wrap;gap:10px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div class="card-icon">📦</div>
+          <h2>Line Items</h2>
+        </div>
+        <div class="supply-badge" id="interBadge">🏠 INTRA-STATE → CGST + SGST</div>
+      </div>
+      <div class="table-wrap">
+        <table id="itemsTable">
+          <thead id="itemsHead"></thead>
+          <tbody id="itemsBody"></tbody>
+        </table>
+      </div>
+      <button class="btn-add-row" onclick="addItem()">+ Add Another Item</button>
+      <div class="grid-2" style="margin-top:22px;">
+        <div class="discount-card">
+          <h3>💸 Discount</h3>
+          <div class="discount-row">
+            <select id="discountType" onchange="updateDiscount();renderTotals()">
+              <option value="none">No Discount</option>
+              <option value="percent">Percentage (%)</option>
+              <option value="flat">Flat Amount (₹)</option>
+            </select>
+            <input type="number" id="discountValue" value="0" min="0" style="width:110px;display:none;" oninput="renderTotals()"/>
+          </div>
+          <label class="roundoff-row">
+            <input type="checkbox" id="roundOffCheck" checked style="width:15px;height:15px;accent-color:#3949ab;" onchange="renderTotals()"/>
+            Apply round off to grand total
+          </label>
+        </div>
+        <div class="totals-card">
+          <h3>Summary</h3>
+          <div id="summaryRows"></div>
+          <div class="grand-row">
+            <span>Grand Total</span>
+            <span id="grandTotalDisp">₹0.00</span>
+          </div>
+        </div>
+      </div>
+      <div class="btn-nav-row">
+        <button class="btn btn-back" onclick="goStep(3)">← Back</button>
+        <button class="btn btn-primary" onclick="goStep(5)">Download PDF →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 5: PDF -->
+  <div class="step-panel" id="panel5">
+    <div class="card">
+      <div class="card-header">
+        <div class="card-icon red">📄</div>
+        <h2>Download Invoice PDF</h2>
+      </div>
+      <div class="summary-card">
+        <div class="summary-grid" id="pdfSummaryGrid"></div>
+      </div>
+      <div class="pdf-center">
+        <button class="btn btn-red" id="pdfBtn" onclick="downloadPDF()">📄 Download Invoice PDF</button>
+        <div class="pdf-msg" id="pdfMsg" style="display:none;"></div>
+        <p class="pdf-note">PDF generates in your browser — no upload needed</p>
+      </div>
+      <div style="margin-top:8px;">
+        <button class="btn btn-back" onclick="goStep(4)">← Back</button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<script>
+/* ═══════════════════════════════════════════════
+   DATA
+═══════════════════════════════════════════════ */
+const STATES = [
+  {code:"01",name:"Jammu & Kashmir"},{code:"02",name:"Himachal Pradesh"},
+  {code:"03",name:"Punjab"},{code:"04",name:"Chandigarh"},
+  {code:"05",name:"Uttarakhand"},{code:"06",name:"Haryana"},
+  {code:"07",name:"Delhi"},{code:"08",name:"Rajasthan"},
+  {code:"09",name:"Uttar Pradesh"},{code:"10",name:"Bihar"},
+  {code:"11",name:"Sikkim"},{code:"12",name:"Arunachal Pradesh"},
+  {code:"13",name:"Nagaland"},{code:"14",name:"Manipur"},
+  {code:"15",name:"Mizoram"},{code:"16",name:"Tripura"},
+  {code:"17",name:"Meghalaya"},{code:"18",name:"Assam"},
+  {code:"19",name:"West Bengal"},{code:"20",name:"Jharkhand"},
+  {code:"21",name:"Odisha"},{code:"22",name:"Chhattisgarh"},
+  {code:"23",name:"Madhya Pradesh"},{code:"24",name:"Gujarat"},
+  {code:"26",name:"Dadra & NH and Daman & Diu"},
+  {code:"27",name:"Maharashtra"},{code:"28",name:"Andhra Pradesh"},
+  {code:"29",name:"Karnataka"},{code:"30",name:"Goa"},
+  {code:"31",name:"Lakshadweep"},{code:"32",name:"Kerala"},
+  {code:"33",name:"Tamil Nadu"},{code:"34",name:"Puducherry"},
+  {code:"35",name:"Andaman & Nicobar"},{code:"36",name:"Telangana"},
+  {code:"37",name:"Andhra Pradesh (New)"},{code:"38",name:"Ladakh"},
+];
+const GST_RATES = [0,0.1,0.25,1,1.5,3,5,6,7.5,9,12,14,18,28];
+const UNITS = ["NOS","KG","MTR","LTR","PCS","BOX","PKT","SET","DZN","BAG","TON","SQM","CFT","SQF","KM","HRS","MONTH","OTH"];
+const GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+
+let currentStep = 1;
+let supplyType  = 'B2B';
+let invType     = 'TAX';
+let items       = [];
+
+/* ═══════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════ */
+function init() {
+  // Populate state dropdowns
+  ['selState','buyState','shipState','invPlaceOfSupply'].forEach(id => {
+    const sel = document.getElementById(id);
+    STATES.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.code;
+      opt.textContent = s.code + ' – ' + s.name;
+      sel.appendChild(opt);
+    });
+    sel.value = '24'; // default Gujarat
+  });
+
+  // Set today's date
+  const today = new Date().toISOString().split('T')[0];
+  document.getElementById('invDate').value = today;
+
+  // Render step buttons
+  const stepsContainer = document.getElementById('stepBtns');
+  ['Seller','Buyer','Invoice','Items','PDF'].forEach((label, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'step-btn' + (i === 0 ? ' active' : '');
+    btn.id = 'stepBtn' + (i+1);
+    btn.textContent = (i+1) + '. ' + label;
+    btn.onclick = () => goStep(i+1);
+    stepsContainer.appendChild(btn);
+  });
+
+  // Add first item
+  addItem();
+
+  // Render items table header
+  renderTableHeader();
+}
+
+/* ═══════════════════════════════════════════════
+   NAVIGATION
+═══════════════════════════════════════════════ */
+function goStep(n) {
+  document.getElementById('panel' + currentStep).classList.remove('active');
+  document.getElementById('stepBtn' + currentStep).classList.remove('active');
+  currentStep = n;
+  document.getElementById('panel' + n).classList.add('active');
+  document.getElementById('stepBtn' + n).classList.add('active');
+  if (n === 4) { renderTableHeader(); renderItems(); renderTotals(); }
+  if (n === 5) { renderPDFSummary(); }
+  window.scrollTo(0, 0);
+}
+
+/* ═══════════════════════════════════════════════
+   GSTIN VALIDATION
+═══════════════════════════════════════════════ */
+function handleGstin(input, hintId) {
+  const val = input.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,15);
+  input.value = val;
+  const hint = document.getElementById(hintId);
+  input.classList.remove('valid','invalid');
+  if (val.length === 0) { hint.textContent = ''; hint.className='gstin-hint neutral'; return; }
+  if (val.length < 15) { hint.textContent = val.length+'/15'; hint.className='gstin-hint neutral'; return; }
+  if (GSTIN_RE.test(val)) {
+    input.classList.add('valid');
+    hint.textContent = '15/15 · ✓ Valid GSTIN';
+    hint.className = 'gstin-hint ok';
+  } else {
+    input.classList.add('invalid');
+    hint.textContent = '15/15 · ⚠ Invalid GSTIN format';
+    hint.className = 'gstin-hint bad';
+  }
+}
+
+/* ═══════════════════════════════════════════════
+   SUPPLY TYPE
+═══════════════════════════════════════════════ */
+function setSupplyType(type) {
+  supplyType = type;
+  document.getElementById('btnB2B').classList.toggle('active', type==='B2B');
+  document.getElementById('btnB2C').classList.toggle('active', type==='B2C');
+  document.getElementById('b2cWarn').style.display = type==='B2C' ? 'block' : 'none';
+  const lbl = document.getElementById('buyGstinLbl');
+  lbl.textContent = type==='B2B' ? 'Buyer GSTIN *' : 'Buyer GSTIN (optional)';
+}
+
+/* ═══════════════════════════════════════════════
+   INVOICE TYPE
+═══════════════════════════════════════════════ */
+function setInvType(type) {
+  invType = type;
+  ['TAX','BOS','PRO'].forEach(t => document.getElementById('btn'+t).classList.remove('active'));
+  const map = {TAX:'btnTAX',BILL_OF_SUPPLY:'btnBOS',PROFORMA:'btnPRO'};
+  document.getElementById(map[type]).classList.add('active');
+  renderTableHeader(); renderItems(); renderTotals();
+}
+
+/* ═══════════════════════════════════════════════
+   SHIPPING TOGGLE
+═══════════════════════════════════════════════ */
+function toggleShipping() {
+  const show = document.getElementById('shippingDiff').checked;
+  document.getElementById('shippingBox').style.display = show ? 'block' : 'none';
+}
+
+/* ═══════════════════════════════════════════════
+   SUPPLY BADGE (INTER/INTRA)
+═══════════════════════════════════════════════ */
+function isInterState() {
+  const selState = document.getElementById('selState').value;
+  const pos      = document.getElementById('invPlaceOfSupply').value;
+  return selState !== pos;
+}
+
+function updateSupplyBadge() {
+  const inter = isInterState();
+  const badge = document.getElementById('interBadge');
+  const hint  = document.getElementById('supplyHint');
+  if (inter) {
+    badge.textContent = '⚡ INTER-STATE → IGST';
+    badge.className = 'supply-badge inter';
+    hint.textContent = '⚡ Inter-state → IGST applies';
+    hint.className = 'supply-hint inter';
+  } else {
+    badge.textContent = '🏠 INTRA-STATE → CGST + SGST';
+    badge.className = 'supply-badge';
+    hint.textContent = '🏠 Intra-state → CGST + SGST applies';
+    hint.className = 'supply-hint intra';
+  }
+  renderTableHeader(); renderItems(); renderTotals();
+}
+
+document.getElementById('selState').addEventListener('change', updateSupplyBadge);
+
+/* ═══════════════════════════════════════════════
+   ITEMS
+═══════════════════════════════════════════════ */
+function addItem() {
+  items.push({id:Date.now()+Math.random(),description:'',hsn:'',qty:1,unit:'NOS',rate:0,discount:0,gstRate:18});
+  renderItems();
+  renderTotals();
+}
+
+function removeItem(id) {
+  items = items.filter(i=>i.id!==id);
+  renderItems();
+  renderTotals();
+}
+
+function calcItem(item) {
+  const inter = isInterState();
+  const tax   = item.qty * item.rate * (1 - item.discount/100);
+  const gst   = invType==='BILL_OF_SUPPLY' ? 0 : tax * item.gstRate/100;
+  return {tax, cgst:inter?0:gst/2, sgst:inter?0:gst/2, igst:inter?gst:0, total:tax+gst};
+}
+
+function f2(n){ return Number(n||0).toFixed(2); }
+
+function renderTableHeader() {
+  const inter = isInterState();
+  const isBOS = invType==='BILL_OF_SUPPLY';
+  let cols = `<tr>
+    <th class="l" style="width:36px">#</th>
+    <th class="l">Description</th>
+    <th class="r" style="width:68px">HSN</th>
+    <th class="r" style="width:56px">Qty</th>
+    <th class="l" style="width:66px">Unit</th>
+    <th class="r" style="width:82px">Rate</th>
+    <th class="r" style="width:54px">Disc%</th>`;
+  if (!isBOS) cols += `<th class="r" style="width:62px">GST%</th>`;
+  cols += `<th class="r">Taxable</th>`;
+  if (!isBOS) {
+    if (inter) cols += `<th class="r">IGST%</th><th class="r">IGST</th>`;
+    else       cols += `<th class="r">CGST%</th><th class="r">CGST</th><th class="r">SGST%</th><th class="r">SGST</th>`;
+  }
+  cols += `<th class="r">Total</th><th style="width:36px"></th></tr>`;
+  document.getElementById('itemsHead').innerHTML = cols;
+}
+
+function renderItems() {
+  const inter = isInterState();
+  const isBOS = invType==='BILL_OF_SUPPLY';
+  const tbody = document.getElementById('itemsBody');
+  tbody.innerHTML = '';
+  items.forEach((item,idx) => {
+    const c = calcItem(item);
+    const tr = document.createElement('tr');
+
+    // Unit options
+    const unitOpts = UNITS.map(u=>`<option${u===item.unit?' selected':''}>${u}</option>`).join('');
+    // GST rate options
+    const gstOpts  = GST_RATES.map(r=>`<option value="${r}"${r===item.gstRate?' selected':''}>${r}%</option>`).join('');
+
+    let html = `
+      <td style="text-align:center;color:#9e9e9e;font-weight:700;">${idx+1}</td>
+      <td><input class="cell-input" style="width:148px;" value="${item.description}" placeholder="Item / service" onchange="updateItem(${item.id},'description',this.value)"/></td>
+      <td><input class="cell-input r" style="width:64px;" value="${item.hsn}" placeholder="HSN" onchange="updateItem(${item.id},'hsn',this.value)"/></td>
+      <td><input class="cell-input r" type="number" style="width:54px;" value="${item.qty}" min="0" step="0.01" onchange="updateItem(${item.id},'qty',+this.value)"/></td>
+      <td><select class="cell-input" style="width:64px;" onchange="updateItem(${item.id},'unit',this.value)">${unitOpts}</select></td>
+      <td><input class="cell-input r" type="number" style="width:80px;" value="${item.rate}" min="0" step="0.01" onchange="updateItem(${item.id},'rate',+this.value)"/></td>
+      <td><input class="cell-input r" type="number" style="width:50px;" value="${item.discount}" min="0" max="100" onchange="updateItem(${item.id},'discount',+this.value)"/></td>`;
+    if (!isBOS) html += `<td><select class="cell-input" style="width:60px;" onchange="updateItem(${item.id},'gstRate',+this.value)">${gstOpts}</select></td>`;
+    html += `<td class="r num">₹${f2(c.tax)}</td>`;
+    if (!isBOS) {
+      if (inter) html += `<td class="r" style="color:#3949ab;">${item.gstRate}%</td><td class="r num" style="color:#3949ab;">₹${f2(c.igst)}</td>`;
+      else       html += `<td class="r" style="color:#3949ab;">${item.gstRate/2}%</td><td class="r num" style="color:#3949ab;">₹${f2(c.cgst)}</td><td class="r" style="color:#3949ab;">${item.gstRate/2}%</td><td class="r num" style="color:#3949ab;">₹${f2(c.sgst)}</td>`;
+    }
+    html += `<td class="r tot">₹${f2(c.total)}</td>`;
+    html += `<td>${items.length>1?`<button class="btn-remove" onclick="removeItem(${item.id})">✕</button>`:''}</td>`;
+    tr.innerHTML = html;
+    tbody.appendChild(tr);
+  });
+}
+
+function updateItem(id, field, value) {
+  items = items.map(i => i.id===id ? {...i,[field]:value} : i);
+  renderItems();
+  renderTotals();
+}
+
+/* ═══════════════════════════════════════════════
+   TOTALS
+═══════════════════════════════════════════════ */
+function updateDiscount() {
+  const type = document.getElementById('discountType').value;
+  document.getElementById('discountValue').style.display = type==='none' ? 'none' : 'inline-block';
+}
+
+function calcTotals() {
+  const inter = isInterState();
+  const t = items.reduce((a,item)=>{
+    const c=calcItem(item);
+    return {taxable:a.taxable+c.tax, cgst:a.cgst+c.cgst, sgst:a.sgst+c.sgst, igst:a.igst+c.igst, total:a.total+c.total};
+  },{taxable:0,cgst:0,sgst:0,igst:0,total:0});
+
+  const discType  = document.getElementById('discountType').value;
+  const discVal   = parseFloat(document.getElementById('discountValue').value)||0;
+  const discAmt   = discType==='percent' ? t.taxable*discVal/100 : discType==='flat' ? discVal : 0;
+  const grand     = t.total - discAmt;
+  const doRound   = document.getElementById('roundOffCheck').checked;
+  const rounded   = doRound ? Math.round(grand) : grand;
+  const roundOff  = rounded - grand;
+  return {totals:t, discAmt, grand, rounded, roundOff};
+}
+
+function renderTotals() {
+  const {totals:t, discAmt, rounded, roundOff} = calcTotals();
+  const inter = isInterState();
+  const isBOS = invType==='BILL_OF_SUPPLY';
+  let html = '';
+  html += `<div class="totals-row"><span>Taxable Amount</span><span>₹${f2(t.taxable)}</span></div>`;
+  if (!isBOS) {
+    if (inter) html += `<div class="totals-row"><span>IGST</span><span>₹${f2(t.igst)}</span></div>`;
+    else {
+      html += `<div class="totals-row"><span>CGST</span><span>₹${f2(t.cgst)}</span></div>`;
+      html += `<div class="totals-row"><span>SGST</span><span>₹${f2(t.sgst)}</span></div>`;
+    }
+  }
+  if (discAmt>0) html += `<div class="totals-row" style="color:#ffcc02;"><span>Discount</span><span>– ₹${f2(discAmt)}</span></div>`;
+  if (Math.abs(roundOff)>0.001) html += `<div class="totals-row"><span>Round Off</span><span>${roundOff>0?'+':''}₹${f2(roundOff)}</span></div>`;
+  document.getElementById('summaryRows').innerHTML = html;
+  document.getElementById('grandTotalDisp').textContent = '₹'+f2(rounded);
+}
+
+/* ═══════════════════════════════════════════════
+   PDF SUMMARY CARD
+═══════════════════════════════════════════════ */
+function renderPDFSummary() {
+  const {rounded} = calcTotals();
+  const typeLabel = invType==='BILL_OF_SUPPLY'?'Bill of Supply':invType==='PROFORMA'?'Proforma':'Tax Invoice';
+  const fields = [
+    ['Invoice No.',  document.getElementById('invNumber').value||'—'],
+    ['Date',         document.getElementById('invDate').value||'—'],
+    ['Seller',       document.getElementById('selName').value||'—'],
+    ['Buyer',        document.getElementById('buyName').value||'—'],
+    ['Grand Total',  '₹'+f2(rounded)],
+    ['Type',         typeLabel],
+  ];
+  document.getElementById('pdfSummaryGrid').innerHTML = fields.map(([l,v])=>`
+    <div class="summary-item">
+      <div class="lbl2">${l}</div>
+      <div class="val">${v}</div>
+    </div>`).join('');
+}
+
+/* ═══════════════════════════════════════════════
+   HELPERS
+═══════════════════════════════════════════════ */
+function stn(code){ return (STATES.find(s=>s.code===code)||{name:code}).name; }
+
+function toWords(num) {
+  const o=["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
+  const t=["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+  if(!num||num===0)return"Zero";
+  let n=Math.floor(num),w="";
+  if(n>=10000000){w+=toWords(Math.floor(n/10000000))+" Crore ";n%=10000000;}
+  if(n>=100000){w+=toWords(Math.floor(n/100000))+" Lakh ";n%=100000;}
+  if(n>=1000){w+=toWords(Math.floor(n/1000))+" Thousand ";n%=1000;}
+  if(n>=100){w+=o[Math.floor(n/100)]+" Hundred ";n%=100;}
+  if(n>0){w+=n<20?o[n]:t[Math.floor(n/10)]+(n%10?" "+o[n%10]:"");}
+  return w.trim();
+}
+
+function g(id){ return (document.getElementById(id)||{}).value||''; }
+
+/* ═══════════════════════════════════════════════
+   PDF BUILDER
+═══════════════════════════════════════════════ */
+function downloadPDF() {
+  if (!window.jspdf) { showPdfMsg('⚠ PDF library not loaded yet. Please wait a moment.', false); return; }
+  const btn = document.getElementById('pdfBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> Building PDF…';
+
+  setTimeout(()=>{
+    try {
+      const {jsPDF} = window.jspdf;
+      const inter   = isInterState();
+      const isBOS   = invType==='BILL_OF_SUPPLY';
+      const {totals:t, discAmt, rounded, roundOff} = calcTotals();
+      const inWords = toWords(Math.round(rounded)) + " Rupees Only";
+
+      // Collect data
+      const sel = {
+        name:g('selName'), gstin:g('selGstin'), pan:g('selPan'),
+        address:g('selAddress'), city:g('selCity'), state:g('selState'),
+        pincode:g('selPin'), phone:g('selPhone'), email:g('selEmail'),
+        bankName:g('selBank'), accountNo:g('selAccNo'), ifsc:g('selIfsc'), upiId:g('selUpi'),
+      };
+      const buy = {
+        name:g('buyName'), gstin:g('buyGstin'),
+        address:g('buyAddress'), city:g('buyCity'), state:g('buyState'), pincode:g('buyPin'),
+      };
+      const inv2 = {
+        number:g('invNumber'), date:g('invDate'), dueDate:g('invDueDate'),
+        pos:g('invPlaceOfSupply'), poNumber:g('invPO'), transport:g('invTransport'),
+        vehicleNo:g('invVehicle'), grNo:g('invGR'), terms:g('invTerms'),
+        reverseCharge:document.getElementById('rcmCheck').checked,
+      };
+      const sig = g('invSignatory');
+      const shippingDiff = document.getElementById('shippingDiff').checked;
+      const ship = shippingDiff ? {address:g('shipAddress'),city:g('shipCity'),state:g('shipState'),pincode:g('shipPin')} : null;
+
+      const doc = new jsPDF({orientation:"p",unit:"mm",format:"a4"});
+      const PW=210, ml=10, mr=10, uw=PW-ml-mr;
+
+      const fc=(r,g,b)=>{doc.setFillColor(r,g,b);};
+      const dc=(r,g,b)=>{doc.setDrawColor(r,g,b);};
+      const tc=(r,g,b)=>{doc.setTextColor(r,g,b);};
+      const box=(x,y,w,h,r,g,b)=>{fc(r,g,b);dc(r,g,b);doc.rect(x,y,w,h,"F");};
+      const txt=(s,x,y,sz,r,g,b,align,bold)=>{
+        doc.setFontSize(sz);tc(r,g,b);
+        doc.setFont("helvetica",bold?"bold":"normal");
+        doc.text(String(s||""),x,y,{align:align||"left"});
+      };
+
+      let y=0;
+      const typeLabel=isBOS?"BILL OF SUPPLY":invType==="PROFORMA"?"PROFORMA INVOICE":"TAX INVOICE";
+
+      // HEADER
+      box(0,0,PW,34,26,35,126);
+      txt(sel.name||"Your Business",ml,10,15,255,255,255,"left",true);
+      txt([sel.address,sel.city,sel.pincode].filter(Boolean).join(", "),ml,16,8,180,190,255,"left",false);
+      txt(stn(sel.state),ml,21,8,180,190,255,"left",false);
+      if(sel.phone||sel.email) txt([sel.phone,sel.email].filter(Boolean).join("   "),ml,26,7,160,175,240,"left",false);
+      txt(typeLabel,PW-mr,10,13,255,255,255,"right",true);
+      if(sel.gstin) txt("GSTIN: "+sel.gstin,PW-mr,17,8,180,190,255,"right",false);
+      if(sel.pan)   txt("PAN: "+sel.pan,PW-mr,22,7,180,190,255,"right",false);
+      if(inv2.reverseCharge){box(PW-mr-32,25,32,7,239,83,80);txt("REVERSE CHARGE",PW-mr-16,30,6,255,255,255,"center",true);}
+      y=38;
+
+      // BILL TO / META
+      const half=uw/2;
+      box(ml,y,half-1,38,248,249,255);
+      box(ml+half+1,y,half-1,38,248,249,255);
+      txt("BILL TO",ml+2,y+5,7,63,81,181,"left",true);
+      txt(buy.name||"—",ml+2,y+11,10,26,35,126,"left",true);
+      const buyAdr=doc.splitTextToSize([buy.address,[buy.city,buy.pincode].filter(Boolean).join(" - "),stn(buy.state)].filter(Boolean).join(", "),half-6);
+      doc.setFontSize(8);doc.setFont("helvetica","normal");tc(97,97,97);
+      doc.text(buyAdr,ml+2,y+17);
+      if(buy.gstin) txt("GSTIN: "+buy.gstin,ml+2,y+33,8,26,35,126,"left",true);
+      if(ship){
+        txt("SHIP TO",ml+2,y+23,7,230,81,0,"left",true);
+        txt([ship.address,ship.city,ship.pincode].filter(Boolean).join(", "),ml+2,y+28,7,97,97,97,"left",false);
+      }
+
+      const meta=[
+        ["Invoice No.",inv2.number],
+        ["Date",inv2.date?new Date(inv2.date+"T00:00:00").toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}):"—"],
+        ["Due Date",inv2.dueDate?new Date(inv2.dueDate+"T00:00:00").toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"}):"—"],
+        ["Place of Supply",inv2.pos+" - "+stn(inv2.pos)],
+        ["Supply Type",inter?"Inter-State (IGST)":"Intra-State"],
+        ...(inv2.poNumber?[["PO No.",inv2.poNumber]]:[]),
+        ...(inv2.transport?[["Transporter",inv2.transport]]:[]),
+        ...(inv2.vehicleNo?[["Vehicle No.",inv2.vehicleNo]]:[]),
+      ];
+      const mx=ml+half+3;
+      meta.forEach(([label,val],i)=>{
+        const col=i%2,row=Math.floor(i/2),cx=mx+col*(half/2),cy=y+5+row*8.5;
+        if(cy<y+40){txt(label,cx,cy,6,158,158,158,"left",true);txt(val,cx,cy+4,8,26,35,126,"left",true);}
+      });
+      y+=42;
+
+      // TABLE HEADER
+      box(ml,y,uw,7,26,35,126);
+      const cols=isBOS
+        ?[{h:"#",w:6,r:0},{h:"Description",w:68,r:0},{h:"HSN",w:16,r:1},{h:"Qty",w:13,r:1},{h:"Unit",w:14,r:0},{h:"Rate",w:20,r:1},{h:"Disc%",w:14,r:1},{h:"Taxable",w:21,r:1},{h:"Total",w:18,r:1}]
+        :inter
+          ?[{h:"#",w:6,r:0},{h:"Description",w:52,r:0},{h:"HSN",w:14,r:1},{h:"Qty",w:11,r:1},{h:"Unit",w:13,r:0},{h:"Rate",w:18,r:1},{h:"Disc%",w:11,r:1},{h:"Taxable",w:18,r:1},{h:"IGST%",w:11,r:1},{h:"IGST",w:15,r:1},{h:"Total",w:21,r:1}]
+          :[{h:"#",w:6,r:0},{h:"Description",w:44,r:0},{h:"HSN",w:12,r:1},{h:"Qty",w:10,r:1},{h:"Unit",w:11,r:0},{h:"Rate",w:15,r:1},{h:"Disc%",w:10,r:1},{h:"Taxable",w:16,r:1},{h:"C%",w:8,r:1},{h:"CGST",w:13,r:1},{h:"S%",w:8,r:1},{h:"SGST",w:13,r:1},{h:"Total",w:14,r:1}];
+      let cx2=ml;
+      cols.forEach(c=>{txt(c.h,c.r?cx2+c.w-1:cx2+1,y+5,6.5,255,255,255,c.r?"right":"left",true);cx2+=c.w;});
+      y+=8;
+
+      const validItems=items.filter(i=>i.description);
+      validItems.forEach((item,idx)=>{
+        if(y>258){doc.addPage();y=10;}
+        const c=calcItem(item);
+        if(idx%2===1) box(ml,y,uw,7,245,245,255);
+        const vals=isBOS
+          ?[idx+1,item.description,item.hsn||"—",item.qty,item.unit,f2(item.rate),item.discount?item.discount+"%":"—",f2(c.tax),f2(c.total)]
+          :inter
+            ?[idx+1,item.description,item.hsn||"—",item.qty,item.unit,f2(item.rate),item.discount?item.discount+"%":"—",f2(c.tax),item.gstRate+"%",f2(c.igst),f2(c.total)]
+            :[idx+1,item.description,item.hsn||"—",item.qty,item.unit,f2(item.rate),item.discount?item.discount+"%":"—",f2(c.tax),item.gstRate/2+"%",f2(c.cgst),item.gstRate/2+"%",f2(c.sgst),f2(c.total)];
+        let xx=ml;
+        vals.forEach((val,vi)=>{
+          const col=cols[vi],isR=col.r,isBold=vi===vals.length-1;
+          const str=doc.splitTextToSize(String(val),col.w-2)[0]||"";
+          txt(str,isR?xx+col.w-1:xx+1,y+4.8,7,isBold?26:33,isBold?35:33,isBold?126:33,isR?"right":"left",isBold);
+          xx+=col.w;
+        });
+        dc(220,220,220);doc.setLineWidth(0.1);doc.line(ml,y+7,PW-mr,y+7);
+        y+=7;
+      });
+      y+=3;
+
+      // TAX SUMMARY
+      if(y>232){doc.addPage();y=10;}
+      const sumW=uw/2-2, totX=ml+uw/2+2;
+      if(!isBOS){
+        box(ml,y,sumW,7,26,35,126);
+        const th=inter?["GST Rate","Taxable","IGST","Total Tax"]:["GST Rate","Taxable","CGST","SGST","Total Tax"];
+        const tw=sumW/th.length;
+        th.forEach((h,i)=>txt(h,ml+i*tw+tw/2,y+5,6.5,255,255,255,"center",true));
+        y+=7;
+        const grp={};
+        validItems.forEach(item=>{
+          const k=item.gstRate,c=calcItem(item);
+          if(!grp[k])grp[k]={tax:0,cgst:0,sgst:0,igst:0};
+          grp[k].tax+=c.tax;grp[k].cgst+=c.cgst;grp[k].sgst+=c.sgst;grp[k].igst+=c.igst;
+        });
+        Object.entries(grp).forEach(([rate,v],ri)=>{
+          if(ri%2===1) box(ml,y,sumW,6,240,242,255);
+          const rv=inter?[rate+"%",f2(v.tax),f2(v.igst),f2(v.igst)]:[rate+"%",f2(v.tax),f2(v.cgst),f2(v.sgst),f2(v.cgst+v.sgst)];
+          rv.forEach((val,i)=>txt(val,ml+i*tw+tw/2,y+4.2,7,33,33,33,"center",false));
+          dc(220,220,220);doc.setLineWidth(0.1);doc.line(ml,y+6,ml+sumW,y+6);
+          y+=6;
+        });
+        box(ml,y,sumW,6,232,234,246);
+        const tr2=inter?["Total",f2(t.taxable),f2(t.igst),f2(t.igst)]:["Total",f2(t.taxable),f2(t.cgst),f2(t.sgst),f2(t.cgst+t.sgst)];
+        tr2.forEach((val,i)=>txt(val,ml+i*tw+tw/2,y+4.2,7,26,35,126,"center",true));
+        y+=7;
+      }
+
+      // AMOUNT IN WORDS
+      const wy=y;
+      box(ml,wy,sumW,10,255,253,231);
+      txt("AMOUNT IN WORDS",ml+2,wy+4.5,6,245,127,23,"left",true);
+      const wl=doc.splitTextToSize(inWords,sumW-4);
+      doc.setFontSize(7.5);doc.setFont("helvetica","bold");tc(26,35,126);
+      doc.text(wl,ml+2,wy+8.5);
+
+      // TOTALS BOX
+      const tRows=[
+        ["Sub Total (Taxable)",f2(t.taxable)],
+        ...(!isBOS?(inter?[["IGST",f2(t.igst)]]:[ ["CGST",f2(t.cgst)],["SGST",f2(t.sgst)]]):[]),
+        ...(discAmt>0?[["Discount","- "+f2(discAmt)]]:[]),
+        ...(Math.abs(roundOff)>0.001?[["Round Off",(roundOff>0?"+":"")+f2(roundOff)]]:[]),
+      ];
+      const rh=6;
+      let ty=wy;
+      tRows.forEach(([lbl,val],ri)=>{
+        if(ri%2===1) box(totX,ty+ri*rh,sumW,rh,248,248,255);
+        txt(lbl,totX+2,ty+ri*rh+4.2,8,97,97,97,"left",false);
+        txt(val,totX+sumW-2,ty+ri*rh+4.2,8,33,33,33,"right",false);
+      });
+      const gtY=ty+tRows.length*rh;
+      box(totX,gtY,sumW,10,26,35,126);
+      txt("GRAND TOTAL",totX+3,gtY+6.5,9,255,255,255,"left",true);
+      txt("Rs."+Number(rounded).toLocaleString("en-IN",{minimumFractionDigits:2}),totX+sumW-2,gtY+6.5,10,255,255,255,"right",true);
+      y=Math.max(wy+11,gtY+12)+5;
+
+      // BANK + TERMS + SIGNATURE
+      if(y>255){doc.addPage();y=10;}
+      dc(26,35,126);doc.setLineWidth(0.3);doc.line(ml,y,PW-mr,y);y+=5;
+      let ly=y;
+      if(sel.bankName||sel.accountNo){
+        txt("BANK DETAILS",ml,ly,7,63,81,181,"left",true);ly+=5;
+        if(sel.bankName)  {txt("Bank: "+sel.bankName,ml,ly,7.5,97,97,97);ly+=4;}
+        if(sel.accountNo) {txt("A/c: "+sel.accountNo,ml,ly,7.5,97,97,97);ly+=4;}
+        if(sel.ifsc)      {txt("IFSC: "+sel.ifsc,ml,ly,7.5,97,97,97);ly+=4;}
+        if(sel.upiId)     {txt("UPI: "+sel.upiId,ml,ly,7.5,97,97,97);ly+=4;}
+        ly+=2;
+      }
+      if(inv2.terms){
+        txt("TERMS & CONDITIONS",ml,ly,7,63,81,181,"left",true);ly+=5;
+        const tl=doc.splitTextToSize(inv2.terms,half-4);
+        doc.setFontSize(7);doc.setFont("helvetica","normal");tc(97,97,97);
+        doc.text(tl,ml,ly);
+      }
+      const sx=PW-mr;
+      txt("For "+(sel.name||"Your Business"),sx,ly-5,8,26,35,126,"right",true);
+      dc(33,33,33);doc.setLineWidth(0.3);doc.line(sx-46,ly+2,sx,ly+2);
+      txt(sig||"Authorised Signatory",sx,ly+6,7.5,97,97,97,"right",false);
+
+      // FOOTER
+      box(0,287,PW,10,245,245,245);
+      dc(200,200,200);doc.setLineWidth(0.2);doc.line(0,287,PW,287);
+      txt("Computer-generated · "+new Date().toLocaleDateString("en-IN",{day:"2-digit",month:"long",year:"numeric"}),ml,293,6,158,158,158);
+      txt("CGST Act 2017 · Rule 46 · Section 31",PW-mr,293,6,158,158,158,"right");
+
+      const filename = "Invoice_" + (inv2.number||'invoice').replace(/\//g,'-') + ".pdf";
+      doc.save(filename);
+      showPdfMsg('✅ PDF downloaded successfully!', true);
+    } catch(e) {
+      showPdfMsg('❌ Error: ' + e.message, false);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '📄 Download Invoice PDF';
+    }
+  }, 50);
+}
+
+function showPdfMsg(msg, ok) {
+  const el = document.getElementById('pdfMsg');
+  el.textContent = msg;
+  el.className = 'pdf-msg ' + (ok?'ok':'err');
+  el.style.display = 'block';
+}
+
+/* ═══════════════════════════════════════════════
+   START
+═══════════════════════════════════════════════ */
+init();
+</script>
+</body>
+</html>
